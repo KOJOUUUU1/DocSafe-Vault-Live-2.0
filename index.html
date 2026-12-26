@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocSafe Vault — Document Management & Expiry Tracking</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="logo">
+            <span>🛡️</span> DocSafe
+        </div>
+
+        <nav class="sidebar-nav">
+            <button class="nav-btn active" data-page="dashboard">
+                <span class="nav-label">🏠 Dashboard</span>
+            </button>
+            <button class="nav-btn" data-page="documents">
+                <span class="nav-label">📁 My Documents</span>
+                <span id="arrow-from-documents" class="nav-flow-arrow" style="display:none" title="Viewing report from My Documents">↓</span>
+            </button>
+            <button class="nav-btn" data-page="verification">
+                <span class="nav-label">🔍 Verification</span>
+                <span id="nav-verify-source-tag" class="nav-source-dot" style="display:none"></span>
+            </button>
+            <button class="nav-btn" data-page="upload">
+                <span class="nav-label">⬆️ Upload Documents</span>
+                <span id="arrow-from-upload" class="nav-flow-arrow" style="display:none" title="Viewing latest uploaded check">↑</span>
+            </button>
+            <button class="nav-btn" data-page="reminders">
+                <span class="nav-label">⏰ Expiry Reminders</span>
+                <span id="nav-alert-badge" class="nav-badge" style="display:none">0</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <p>Secure Document Management</p>
+            <small>Prototype Version 2.0 · Expiry Tracking</small>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <h2 id="page-title">Dashboard</h2>
+                <p id="page-subtitle">Secure Document Management, AI Verification & Expiry Tracking</p>
+            </div>
+            <div class="topbar-right">
+                <button id="demo-badge-btn" class="demo-pill" style="display:none" title="Click to exit Demo Mode">
+                    Demo Mode · Exit
+                </button>
+                <div id="user-avatar" class="profile" title="Account">A</div>
+            </div>
+        </header>
+
+        <!-- Schema / Info notice banner (shown only if needed) -->
+        <div id="system-banner" class="system-banner" style="display:none"></div>
+
+        <!-- Dashboard -->
+        <section id="dashboard" class="page active">
+
+            <div class="welcome-card">
+                <div>
+                    <h1>Your Documents, Verified & Tracked Before Expiry.</h1>
+                    <p>Organize records, catch detail mismatches, and get early 30 / 60 / 90 day renewal alerts.</p>
+
+                    <div class="hero-actions">
+                        <button class="primary-btn" onclick="showPage('upload')">
+                            + Upload Documents
+                        </button>
+                        <button class="secondary-hero-btn" onclick="showPage('reminders')">
+                            ⏰ View Expiry Alerts
+                        </button>
+                    </div>
+                </div>
+
+                <div class="shield">🛡️</div>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <span>📁 Total Documents</span>
+                    <h2 id="total-count">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span>✅ Consistent</span>
+                    <h2 id="verified-count">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <span>⚠️ Issues Found</span>
+                    <h2 id="issues-count">0</h2>
+                </div>
+
+                <div class="stat-card stat-card-expiry" onclick="showPage('reminders')" role="button" tabindex="0">
+                    <span>⏰ Expiring / Expired</span>
+                    <h2 id="expiring-count">0</h2>
+                    <small id="expiring-subtext" class="stat-subtext">Track renewal dates</small>
+                </div>
+
+            </div>
+
+            <div id="dashboard-expiry-banner" class="alert-card">
+                <strong>📌 Expiry & Renewal Updates</strong>
+                <p>Upload documents with expiry dates to see alerts here.</p>
+            </div>
+
+            <div class="content-card" style="margin-top: 22px;">
+                <div class="card-header-row">
+                    <h3>Recent Documents</h3>
+                    <button class="link-btn" onclick="showPage('documents')">View all →</button>
+                </div>
+
+                <div id="recent-documents">
+                    <p class="muted-empty">No documents uploaded yet.</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- My Documents -->
+        <section id="documents" class="page">
+
+            <div class="section-header-row">
+                <div>
+                    <h2>My Documents</h2>
+                    <p class="section-subtitle">
+                        All your important documents with verification & expiry status.
+                    </p>
+                </div>
+                <button class="primary-btn" onclick="showPage('upload')">+ Upload</button>
+            </div>
+
+            <div class="filter-bar">
+                <input
+                    type="search"
+                    id="doc-search"
+                    placeholder="Search by file name..."
+                    aria-label="Search documents"
+                >
+                <select id="filter-category" aria-label="Filter by document type">
+                    <option value="all">All Document Types</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Visa">Visa</option>
+                    <option value="Aadhaar Card">Aadhaar Card</option>
+                    <option value="PAN Card">PAN Card</option>
+                    <option value="Driving Licence">Driving Licence</option>
+                    <option value="Voter ID">Voter ID</option>
+                    <option value="Vehicle RC">Vehicle RC</option>
+                    <option value="Vehicle Insurance">Vehicle Insurance</option>
+                    <option value="Health Insurance">Health Insurance</option>
+                    <option value="College Bonafide">College Bonafide</option>
+                    <option value="Marksheet / Certificate">Marksheet / Certificate</option>
+                    <option value="Birth Certificate">Birth Certificate</option>
+                    <option value="Travel / Visa">Travel / Visa</option>
+                    <option value="Identity Proof">Identity Proof</option>
+                    <option value="Transport / Licence">Transport / Licence</option>
+                    <option value="Insurance">Insurance</option>
+                    <option value="Educational">Educational</option>
+                    <option value="Address Proof">Address Proof</option>
+                    <option value="Other">Other</option>
+                </select>
+                <select id="filter-expiry" aria-label="Filter by expiry status">
+                    <option value="all">All Expiry States</option>
+                    <option value="Expired">Expired</option>
+                    <option value="Expiring Soon">Expiring Soon</option>
+                    <option value="Upcoming">Upcoming (≤ 90d)</option>
+                    <option value="Needs Review">Needs Review</option>
+                    <option value="Valid">Valid (&gt; 90d)</option>
+                    <option value="No Expiry">No Expiry</option>
+                </select>
+            </div>
+
+            <div class="content-card">
+                <div id="document-list">
+                    <p class="muted-empty">No documents uploaded yet.</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Upload Documents -->
+        <section id="upload" class="page">
+
+            <h2>Upload Documents</h2>
+
+            <p class="section-subtitle">
+                Compare 2+ documents for mismatches & auto-extract expiry dates, or scan a single expiring document.
+            </p>
+
+            <div class="content-card upload-card">
+
+                <div class="mode-toggle" role="tablist" aria-label="Upload Mode">
+                    <button type="button" class="mode-btn active" data-mode="verify">
+                        🔍 Compare & Track Expiry (2+ docs)
+                    </button>
+                    <button type="button" class="mode-btn" data-mode="expiry">
+                        ⏰ Scan Expiry Only (1+ doc)
+                    </button>
+                </div>
+
+                <div class="upload-icon">📄</div>
+
+                <h3 id="upload-mode-title">Select Documents to Compare</h3>
+
+                <p id="upload-mode-desc">Choose 2 or more PDFs or images (max 5 MB each) for consistency checking and expiry detection.</p>
+
+                <input
+                    type="file"
+                    id="file-input"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    multiple
+                >
+
+                <label for="file-input" id="choose-files-label" class="primary-btn">
+                    Choose Documents
+                </label>
+
+                <div id="file-name" class="file-list-preview">No files selected</div>
+
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="doc-category">Document Type</label>
+                        <select id="doc-category">
+                            <option value="Auto-Detect" selected>Auto-Detect by DV AI</option>
+                            <optgroup label="Travel & Identity">
+                                <option value="Passport">Passport</option>
+                                <option value="Visa">Visa</option>
+                                <option value="Aadhaar Card">Aadhaar Card</option>
+                                <option value="PAN Card">PAN Card</option>
+                                <option value="Voter ID">Voter ID</option>
+                                <option value="Birth Certificate">Birth Certificate</option>
+                            </optgroup>
+                            <optgroup label="Transport & Insurance">
+                                <option value="Driving Licence">Driving Licence</option>
+                                <option value="Vehicle RC">Vehicle RC</option>
+                                <option value="Vehicle Insurance">Vehicle Insurance</option>
+                                <option value="Health Insurance">Health Insurance</option>
+                            </optgroup>
+                            <optgroup label="Education & Address">
+                                <option value="College Bonafide">College Bonafide</option>
+                                <option value="Marksheet / Certificate">Marksheet / Certificate</option>
+                                <option value="Address Proof">Address Proof</option>
+                            </optgroup>
+                            <optgroup label="General">
+                                <option value="Travel / Visa">Travel / Visa</option>
+                                <option value="Identity Proof">Identity Proof</option>
+                                <option value="Other">Other</option>
+                            </optgroup>
+                        </select>
+                        <small class="field-hint">Auto-Detect labels each file (Passport, Aadhaar, DL, etc.).</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="manual-expiry-date">Expiry Date (optional override)</label>
+                        <input type="date" id="manual-expiry-date">
+                        <small class="field-hint">Leave blank to let AI detect automatically.</small>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="manual-reminder-days">Remind Me Before</label>
+                        <select id="manual-reminder-days">
+                            <option value="30" selected>30 days before expiry</option>
+                            <option value="60">60 days before expiry</option>
+                            <option value="90">90 days before expiry</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button class="primary-btn upload-submit-btn" id="upload-btn">
+                    Upload, Verify & Track Expiry
+                </button>
+
+                <p id="verification-progress"></p>
+
+                <p class="small-note">
+                    If a scan is blurry or an expiry date cannot be read confidently, DocSafe flags it for manual confirmation instead of guessing.
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- Document Verification -->
+        <section id="verification" class="page">
+
+            <div class="section-header-row">
+                <div>
+                    <h2>Document Verification</h2>
+                    <p class="section-subtitle">
+                        Cross-document consistency check and detected expiry dates.
+                    </p>
+                </div>
+                <button id="export-report-btn" class="secondary-btn" style="display:none">
+                    ⬇ Export Action Checklist
+                </button>
+            </div>
+
+            <div id="verification-flow-banner" class="flow-indicator-banner" style="display:none"></div>
+
+            <div id="verification-history-bar" class="history-switcher" style="display:none"></div>
+
+            <div class="content-card">
+
+                <h3>Verification Report</h3>
+
+                <div id="verification-list">
+                    <p class="muted-empty">Your verification report will appear here after uploading 2+ documents.</p>
+                </div>
+
+                <div id="review-area"></div>
+
+            </div>
+
+        </section>
+
+        <!-- Expiry Reminders -->
+        <section id="reminders" class="page">
+
+            <div class="section-header-row">
+                <div>
+                    <h2>Expiry Reminders</h2>
+                    <p class="section-subtitle">
+                        Proactive 30 / 60 / 90 day renewal tracking and manual OCR confirmation.
+                    </p>
+                </div>
+                <button id="export-expiry-btn" class="secondary-btn">
+                    ⬇ Export Expiry Summary
+                </button>
+            </div>
+
+            <div class="expiry-summary-grid">
+                <div class="summary-chip chip-expired">
+                    <span>Expired</span>
+                    <strong id="count-expired">0</strong>
+                </div>
+                <div class="summary-chip chip-soon">
+                    <span>Due ≤ 30 days</span>
+                    <strong id="count-30">0</strong>
+                </div>
+                <div class="summary-chip chip-upcoming">
+                    <span>31–60 days</span>
+                    <strong id="count-60">0</strong>
+                </div>
+                <div class="summary-chip chip-90">
+                    <span>61–90 days</span>
+                    <strong id="count-90">0</strong>
+                </div>
+                <div class="summary-chip chip-review">
+                    <span>Needs Review</span>
+                    <strong id="count-review">0</strong>
+                </div>
+                <div class="summary-chip chip-valid">
+                    <span>Valid (&gt; 90d)</span>
+                    <strong id="count-valid">0</strong>
+                </div>
+            </div>
+
+            <div id="reminders-container" class="reminders-groups">
+                <div class="content-card">
+                    <p class="muted-empty">No documents to track yet. Upload a document or click Edit Expiry to add renewal dates.</p>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<!-- Edit / Confirm Expiry Date Modal -->
+<div id="expiry-modal" class="modal-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="expiry-modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="expiry-modal-title">Edit Expiry Date</h3>
+            <button type="button" class="modal-close" id="expiry-modal-close" aria-label="Close">×</button>
+        </div>
+
+        <p id="expiry-modal-doc-name" class="modal-doc-name"></p>
+        <div id="expiry-modal-hint" class="modal-hint" style="display:none"></div>
+
+        <form id="expiry-modal-form">
+            <input type="hidden" id="expiry-modal-doc-id">
+
+            <label class="checkbox-row">
+                <input type="checkbox" id="expiry-modal-no-expiry">
+                <span>This document does not expire (e.g., Aadhaar, PAN, Marksheet)</span>
+            </label>
+
+            <div id="expiry-modal-date-group">
+                <label for="expiry-modal-date">Expiry / Valid Until Date</label>
+                <input type="date" id="expiry-modal-date">
+
+                <label for="expiry-modal-reminder">Reminder Alert Window</label>
+                <select id="expiry-modal-reminder">
+                    <option value="30">30 days before expiry</option>
+                    <option value="60">60 days before expiry</option>
+                    <option value="90">90 days before expiry</option>
+                </select>
+            </div>
+
+            <label for="expiry-modal-note">Note (optional)</label>
+            <input type="text" id="expiry-modal-note" placeholder="e.g., Verified manually from back of card">
+
+            <div class="modal-actions">
+                <button type="button" class="secondary-btn" id="expiry-modal-cancel">Cancel</button>
+                <button type="submit" class="primary-btn" id="expiry-modal-save">Save Expiry Date</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Document Preview Modal -->
+<div id="preview-modal" class="modal-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title">
+    <div class="modal-card preview-modal-card">
+        <div class="modal-header">
+            <h3 id="preview-modal-title">Document Preview</h3>
+            <div class="preview-modal-tools">
+                <button type="button" class="secondary-btn preview-rotate-btn" id="preview-rotate-btn" title="Rotate 90°">↻ Rotate</button>
+                <button type="button" class="modal-close" id="preview-modal-close" aria-label="Close">×</button>
+            </div>
+        </div>
+        <p id="preview-modal-subtitle" class="modal-doc-name"></p>
+        <div id="preview-modal-body" class="preview-modal-body"></div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="script.js"></script>
+
+</body>
+</html>
