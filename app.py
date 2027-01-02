@@ -47,10 +47,10 @@ CORS(
     },
 )
 
-# Maximum total request size: 25 MB
-app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+# Maximum total request size: 100 MB
+app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 
-# Active DV AI model chain (override primary via GEMINI_MODEL in .env)
+# Active VaultIQ model chain (override primary via GEMINI_MODEL in .env)
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 _FALLBACK_CANDIDATES = [
     MODEL_NAME,
@@ -60,8 +60,8 @@ _FALLBACK_CANDIDATES = [
 ]
 MODEL_CHAIN = list(dict.fromkeys([m for m in _FALLBACK_CANDIDATES if m]))
 
-# Individual file size limit: 5 MB
-MAX_FILE_SIZE = 5 * 1024 * 1024
+# Individual file size limit: 50 MB (matches Supabase Free Tier per-file cap)
+MAX_FILE_SIZE = 50 * 1024 * 1024
 
 ALLOWED_TYPES = {
     ".pdf": "application/pdf",
@@ -69,6 +69,25 @@ ALLOWED_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
 }
+
+# Magic-byte signatures to block spoofed / renamed malicious uploads
+FILE_SIGNATURES = {
+    ".pdf": (b"%PDF",),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".png": (b"\x89PNG",),
+}
+
+
+@app.after_request
+def add_security_headers(response):
+    """Prevent sensitive document responses and API data from being cached."""
+    if request.path.startswith(("/verify", "/extract-expiry", "/chat", "/health", "/api/")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return response
 
 
 # =====================================================
@@ -88,7 +107,7 @@ if not client:
 def require_gemini_client():
     if not client:
         raise RuntimeError(
-            "DV AI engine is not configured on the backend. "
+            "VaultIQ engine is not configured on the backend. "
             "Copy .env.example to .env and add your API key."
         )
     return client
@@ -102,13 +121,26 @@ def is_transient_ai_error(error):
     )
 
 
+def is_invalid_doc_error(error):
+    text = str(error).upper()
+    return any(
+        token in text
+        for token in ("INVALID_ARGUMENT", "DOCUMENT HAS NO PAGES", "UNABLE TO PROCESS INPUT", "CORRUPTED", "MALFORMED", "BAD_REQUEST")
+    )
+
+
 def format_public_ai_error(error):
     if is_transient_ai_error(error):
         return (
-            "DV AI is temporarily experiencing high demand. "
+            "VaultIQ is temporarily experiencing high demand. "
             "Please wait a few seconds and try again."
         )
-    return "DV AI could not process the documents right now. Please try again."
+    if is_invalid_doc_error(error):
+        return (
+            "This file appears corrupted or unreadable. "
+            "Please upload a clear, valid PDF, JPG, or PNG file."
+        )
+    return "VaultIQ could not process the request right now. Please try again."
 
 
 def call_dv_ai_with_fallback(gemini, contents, config):
@@ -117,7 +149,7 @@ def call_dv_ai_with_fallback(gemini, contents, config):
     for model_id in MODEL_CHAIN:
         for attempt in range(2):
             try:
-                logger.info("Sending request to DV AI model %s (attempt %s)", model_id, attempt + 1)
+                logger.info("Sending request to VaultIQ model %s (attempt %s)", model_id, attempt + 1)
                 return gemini.models.generate_content(
                     model=model_id,
                     contents=contents,
@@ -128,7 +160,7 @@ def call_dv_ai_with_fallback(gemini, contents, config):
                 if not is_transient_ai_error(err):
                     raise
                 logger.warning(
-                    "Transient DV AI error on %s (attempt %s): %s",
+                    "Transient VaultIQ error on %s (attempt %s): %s",
                     model_id,
                     attempt + 1,
                     err,
@@ -159,7 +191,16 @@ def validate_file(uploaded_file):
         raise ValueError(f"{original_name} is empty.")
 
     if len(file_data) > MAX_FILE_SIZE:
-        raise ValueError(f"{original_name} exceeds the 5 MB file limit.")
+        raise ValueError(f"{original_name} exceeds the 50 MB file limit.")
+
+    expected_sigs = FILE_SIGNATURES.get(extension, ())
+    if expected_sigs and not any(file_data.startswith(sig) for sig in expected_sigs):
+        raise ValueError(
+            f"{original_name} does not look like a valid {extension.lstrip('.').upper()} file."
+        )
+
+    if len(file_data) < 16:
+        raise ValueError(f"{original_name} appears corrupted or incomplete.")
 
     mime_type = ALLOWED_TYPES[extension]
     return original_name, safe_name, file_data, mime_type
@@ -407,13 +448,15 @@ def normalize_expiry_entries(raw_entries, document_meta):
 
 
 def collect_uploaded_documents(file_list, min_count=1):
+    non_empty = [f for f in file_list if f and f.filename]
+    if len(non_empty) < min_count:
+        label = "document" if min_count == 1 else "documents"
+        raise ValueError(f"Please upload at least {min_count} valid {label}.")
+
     document_parts = []
     document_meta = []
 
-    for uploaded_file in file_list:
-        if not uploaded_file or not uploaded_file.filename:
-            continue
-
+    for uploaded_file in non_empty:
         original_name, safe_name, file_data, mime_type = validate_file(
             uploaded_file
         )
@@ -428,10 +471,6 @@ def collect_uploaded_documents(file_list, min_count=1):
             )
         )
         logger.info("Received document: %s (%s bytes)", original_name, len(file_data))
-
-    if len(document_parts) < min_count:
-        label = "document" if min_count == 1 else "documents"
-        raise ValueError(f"Please upload at least {min_count} valid {label}.")
 
     return document_parts, document_meta
 
@@ -474,6 +513,23 @@ def serve_css():
 @app.route("/script.js", methods=["GET"])
 def serve_js():
     return send_from_directory(BASE_DIR, "script.js")
+
+
+@app.route("/manifest.json", methods=["GET"])
+def serve_manifest():
+    return send_from_directory(BASE_DIR, "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js", methods=["GET"])
+def serve_sw():
+    response = send_from_directory(BASE_DIR, "sw.js", mimetype="application/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.route("/icon.svg", methods=["GET"])
+def serve_icon():
+    return send_from_directory(BASE_DIR, "icon.svg", mimetype="image/svg+xml")
 
 
 # =====================================================
@@ -534,9 +590,25 @@ EXPIRY EXTRACTION RULES:
 1. For EVERY filename listed above, return one item in "document_expiry_dates".
 2. Convert expiry / valid-until / valid-through dates to strict ISO format YYYY-MM-DD.
 3. Do NOT use Date of Birth or Date of Issue as the expiry date.
-4. If a document type does not normally expire (e.g., Aadhaar, PAN, Birth Certificate, Marksheet), return "expiry_date": null, "confidence": "high", and explain briefly in "note".
+4. If a document type does not normally expire (e.g., Aadhaar, PAN, Birth Certificate, Marksheet, School Report Card), return "expiry_date": null, "confidence": "high", and explain briefly in "note".
 5. If an expiry date is present but blurry, cropped, faded, or ambiguous (such as unclear DD/MM vs MM/DD), return "expiry_date": null, "confidence": "uncertain", and explain why in "note". Never guess.
 6. For Indian documents, dates are usually DD/MM/YYYY.
+
+DOCUMENT TYPE CLASSIFICATION RULES:
+- Read the actual title, headings, and content of the document carefully — never guess from the school/college/govt logo alone.
+- Academic docs:
+  - "School Report Card" if it lists school subjects with term/periodic marks, grades, attendance, remarks, or promotion status.
+  - "Class 10 Marksheet / Board Cert" or "Class 12 Marksheet / Board Cert" for secondary/higher-secondary board certificates.
+  - "Semester Marksheet" or "Degree / Diploma Certificate" for college/university marksheets and degrees.
+  - "College Bonafide" / "Bonafide Certificate" ONLY if it explicitly certifies the student is currently enrolled/studying (e.g., "bonafide student" or "is studying in").
+  - "Transfer / Migration Certificate", "Character Certificate", "Student ID Card", "Admit Card / Hall Ticket", "Fee Receipt".
+- Identity & Civil: "Aadhaar Card", "PAN Card", "Passport", "Visa", "Voter ID (EPIC)", "Ration Card", "Birth Certificate", "Marriage Certificate", "Death Certificate", "Domicile / Residence Certificate", "Caste Certificate", "Income Certificate", "Disability Certificate (UDID)", "Senior Citizen Card", "OCI / PIO Card", "Arms Licence", "Police Clearance Certificate".
+- Transport & Vehicle: "Driving Licence", "Vehicle RC", "PUC Certificate", "Vehicle Insurance", "FASTag Details", "Road Tax Receipt", "Fitness Certificate", "Vehicle Service Record", "International Driving Permit".
+- Finance, Tax & Business: "Bank Passbook / Cancelled Cheque", "Bank Statement", "ITR Acknowledgement", "Form 16 / 26AS", "FD / RD Receipt", "LIC / Life Insurance Policy", "Mutual Fund / Demat Statement", "PPF / EPF / UAN Record", "Loan Agreement / NOC", "EMI / Repayment Receipt", "Credit Card Statement", "GST Registration / Return", "Trade / Business Licence", "Udyam / MSME Certificate", "Offer / Appointment Letter", "Experience / Relieving Letter", "Salary Slip / Form 16".
+- Property, Home & Utilities: "Property Deed / Sale Deed", "Mutation / Porcha / Khata", "Property Tax Receipt", "Rent / Lease Agreement", "Electricity Bill", "Water Bill", "Gas Connection / LPG Booklet", "Broadband / Postpaid Bill", "Society Maintenance Receipt", "Home Insurance Policy", "Home Loan Document", "Building Plan / NOC".
+- Health & Medical: "Health Insurance Policy", "Ayushman Bharat / ABHA Card", "Vaccination Certificate", "Medical Prescription", "Lab / Diagnostic Report", "Hospital Discharge Summary", "Medical Bill / Claim Receipt", "Eye / Dental Record".
+- Daily Life & Legal: "Warranty Card", "Purchase Invoice / Bill", "Mobile / Laptop IMEI Bill", "Gold / Jewellery Invoice", "Travel Ticket / Boarding Pass", "Hotel / Tour Booking", "Affidavit / Notary Document", "Will / Power of Attorney", "Pet Vaccination Record", "Subscription / Membership Card".
+- Never use vague labels like "Document" or "Travel / Visa" when a specific type above matches.
 
 Return JSON in this exact structure:
 
@@ -574,7 +646,7 @@ Return JSON in this exact structure:
     "document_expiry_dates": [
         {{
             "filename": "exact filename from list above",
-            "document_type": "specific type: Passport, Driving Licence, Aadhaar Card, PAN Card, Voter ID, Vehicle RC, Vehicle Insurance, Health Insurance, College Bonafide Certificate, Marksheet, etc.",
+            "document_type": "specific type: Passport, Driving Licence, Aadhaar Card, PAN Card, Voter ID, Vehicle RC, PUC Certificate, Vehicle Insurance, Health Insurance, School Report Card, Marksheet, College Bonafide Certificate, Transfer Certificate, Warranty Bill, Rent Agreement, Medical Prescription, Tax / Bank Statement, Fee Receipt, Birth Certificate, etc.",
             "expiry_date": "YYYY-MM-DD or null",
             "confidence": "high or uncertain",
             "note": "Short explanation of what was found or why it could not be read."
@@ -594,7 +666,7 @@ Return only valid JSON.
                 temperature=0.1,
             ),
         )
-        logger.info("DV AI verification succeeded using %s", used_model)
+        logger.info("VaultIQ verification succeeded using %s", used_model)
 
         if not response.text:
             raise ValueError("Gemini returned an empty response.")
@@ -630,10 +702,18 @@ Return only valid JSON.
 
     except Exception as error:
         logger.exception("DOCUMENT VERIFICATION FAILED")
-        status_code = 503 if is_transient_ai_error(error) else 500
+        if is_transient_ai_error(error):
+            status_code = 503
+            err_type = "ServiceUnavailable"
+        elif is_invalid_doc_error(error):
+            status_code = 400
+            err_type = "InvalidDocument"
+        else:
+            status_code = 500
+            err_type = type(error).__name__
         return jsonify({
             "error": format_public_ai_error(error),
-            "error_type": "ServiceUnavailable" if status_code == 503 else type(error).__name__,
+            "error_type": err_type,
         }), status_code
 
 
@@ -663,7 +743,7 @@ You are the document expiry-date extraction engine for DocSafe Vault.
 Today's date is {today_str}.
 
 Inspect each attached document carefully (handle rotated/sideways scans in their upright orientation) and extract:
-1. Specific document type (e.g., "Passport", "Driving Licence", "Aadhaar Card", "PAN Card", "Voter ID", "Vehicle RC", "Vehicle Insurance", "Health Insurance", "College Bonafide Certificate", "Marksheet", "Birth Certificate"). Do NOT use vague labels like "Document" or "Travel / Visa".
+1. Specific document type based on the actual title/headings/content — cover any Indian household document accurately (e.g., "Aadhaar Card", "PAN Card", "Passport", "Visa", "Voter ID (EPIC)", "Ration Card", "Birth Certificate", "Marriage Certificate", "Domicile / Residence Certificate", "Caste Certificate", "Income Certificate", "Driving Licence", "Vehicle RC", "PUC Certificate", "Vehicle Insurance", "Road Tax Receipt", "School Report Card", "Class 10 Marksheet / Board Cert", "Class 12 Marksheet / Board Cert", "Semester Marksheet", "Degree / Diploma Certificate", "College Bonafide", "Transfer / Migration Certificate", "Offer / Appointment Letter", "Salary Slip / Form 16", "Bank Statement", "ITR Acknowledgement", "FD / RD Receipt", "LIC / Life Insurance Policy", "PPF / EPF / UAN Record", "GST Registration / Return", "Trade / Business Licence", "Udyam / MSME Certificate", "Property Deed / Sale Deed", "Mutation / Porcha / Khata", "Property Tax Receipt", "Rent / Lease Agreement", "Electricity Bill", "Water Bill", "Gas Connection / LPG Booklet", "Health Insurance Policy", "Ayushman Bharat / ABHA Card", "Vaccination Certificate", "Medical Prescription", "Lab / Diagnostic Report", "Hospital Discharge Summary", "Warranty Card", "Purchase Invoice / Bill", "Gold / Jewellery Invoice", "Affidavit / Notary Document", "Fee Receipt"). Do NOT use vague labels like "Document" or "Travel / Visa".
 2. Expiry / valid-until / policy-end / renewal-due date.
 
 DOCUMENT FILENAMES:
@@ -674,8 +754,9 @@ RULES:
 2. Use the exact filename from the list above.
 3. Convert expiry_date to strict ISO format YYYY-MM-DD (Indian documents usually use DD/MM/YYYY).
 4. Do NOT mistake Date of Birth or Date of Issue for the expiry date.
-5. If a document does not expire (e.g., Aadhaar Card, PAN Card, Marksheet, Birth Certificate), set "expiry_date": null and "confidence": "high".
+5. If a document does not expire (e.g., Aadhaar Card, PAN Card, School Report Card, Marksheet, Birth Certificate), set "expiry_date": null and "confidence": "high".
 6. If a date is blurry, cropped, faded, or ambiguous, set "expiry_date": null, "confidence": "uncertain", and explain why in "note". Never guess.
+7. Classification accuracy: If a document shows subjects, marks, grades, attendance, or exam results, label it "School Report Card" or "Marksheet" — NEVER "Bonafide Certificate". Only use "Bonafide Certificate" if it explicitly states the person is a bonafide/currently enrolled student.
 
 Return ONLY valid JSON:
 {{
@@ -699,7 +780,7 @@ Return ONLY valid JSON:
                 temperature=0.1,
             ),
         )
-        logger.info("DV AI expiry extraction succeeded using %s", used_model)
+        logger.info("VaultIQ expiry extraction succeeded using %s", used_model)
 
         if not response.text:
             raise ValueError("Gemini returned an empty response.")
@@ -723,6 +804,108 @@ Return ONLY valid JSON:
 
     except Exception as error:
         logger.exception("EXPIRY EXTRACTION FAILED")
+        if is_transient_ai_error(error):
+            status_code = 503
+            err_type = "ServiceUnavailable"
+        elif is_invalid_doc_error(error):
+            status_code = 400
+            err_type = "InvalidDocument"
+        else:
+            status_code = 500
+            err_type = type(error).__name__
+        return jsonify({
+            "error": format_public_ai_error(error),
+            "error_type": err_type,
+        }), status_code
+
+
+# =====================================================
+# 6B. VAULTIQ HELP CHATBOT
+# =====================================================
+
+@app.route("/chat", methods=["POST"])
+def vaultiq_chat():
+    try:
+        gemini = require_gemini_client()
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid JSON request body."}), 400
+
+        user_message = str(data.get("message") or "").strip()
+        if not user_message:
+            return jsonify({"error": "Please enter a question."}), 400
+        if len(user_message) > 2000:
+            return jsonify({"error": "Message is too long (max 2000 characters)."}), 400
+
+        history = data.get("history") if isinstance(data.get("history"), list) else []
+        doc_summary = str(data.get("context") or "").strip()[:2000]
+        today_str = datetime.date.today().isoformat()
+
+        history_lines = []
+        for turn in history[-8:]:
+            if not isinstance(turn, dict):
+                continue
+            role = "User" if turn.get("role") == "user" else "VaultIQ"
+            text = str(turn.get("text") or "").strip()[:600]
+            if text:
+                history_lines.append(f"{role}: {text}")
+        history_block = "\n".join(history_lines) if history_lines else "None yet."
+
+        context_block = (
+            f"USER'S CURRENT VAULT SUMMARY (metadata only, no raw IDs):\n{doc_summary}"
+            if doc_summary
+            else "USER'S CURRENT VAULT SUMMARY: Not shared or empty."
+        )
+
+        prompt = f"""
+You are VaultIQ, the friendly, practical document assistant built into DocSafe Vault.
+Today's date is {today_str}.
+
+Help users with:
+- Fixing cross-document mismatches (e.g., name spelling or DOB differences on Aadhaar, PAN, Passport, Marksheets, College Bonafide Certificates).
+- Renewing expiring documents in India (official portals like Passport Seva passportindia.gov.in, Parivahan parivahan.gov.in, myAadhaar myaadhaar.uidai.gov.in, Protean PAN protean-tinpan.com, DigiLocker digilocker.gov.in, NFSA nfsa.gov.in), typical steps, and supporting proofs needed.
+- Checking which of their saved documents are expired or expiring soon using the vault summary below.
+- Using DocSafe Vault features (Upload, Verification, Expiry Reminders, Settings).
+
+RULES:
+1. Keep answers clear, concise, and step-by-step (short bullets when helpful).
+2. Always format dates as DD/MM/YYYY.
+3. Never invent fake laws, fees, or exact processing guarantees — tell users to verify final rules on official portals.
+4. Reply in the same language style as the user (English, or simple Hinglish/Banglish if the user asks in that language).
+5. Never ask users to paste sensitive ID numbers, passwords, or OTPs into chat.
+
+{context_block}
+
+RECENT CONVERSATION:
+{history_block}
+
+User: {user_message}
+VaultIQ:
+"""
+
+        response, used_model = call_dv_ai_with_fallback(
+            gemini,
+            prompt,
+            types.GenerateContentConfig(
+                temperature=0.35,
+            ),
+        )
+        logger.info("VaultIQ chat reply generated using %s", used_model)
+
+        reply = (response.text or "").strip()
+        if not reply:
+            raise ValueError("VaultIQ returned an empty reply.")
+
+        return jsonify({"reply": reply, "model": "VaultIQ"}), 200
+
+    except ValueError as error:
+        return jsonify({"error": str(error), "error_type": "ValidationError"}), 400
+
+    except RuntimeError as error:
+        return jsonify({"error": str(error), "error_type": "ConfigurationError"}), 503
+
+    except Exception as error:
+        logger.exception("VAULTIQ CHAT FAILED")
         status_code = 503 if is_transient_ai_error(error) else 500
         return jsonify({
             "error": format_public_ai_error(error),
@@ -737,7 +920,7 @@ Return ONLY valid JSON:
 @app.errorhandler(413)
 def file_too_large(error):
     return jsonify({
-        "error": "Total upload size cannot exceed 25 MB."
+        "error": "Total upload size cannot exceed 100 MB."
     }), 413
 
 

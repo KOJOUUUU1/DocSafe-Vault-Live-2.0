@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DocSafe Vault — Document Management & Expiry Tracking</title>
+    <meta name="theme-color" content="#10213d">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <link rel="apple-touch-icon" href="/icon.svg">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -35,6 +39,9 @@
                 <span class="nav-label">⏰ Expiry Reminders</span>
                 <span id="nav-alert-badge" class="nav-badge" style="display:none">0</span>
             </button>
+            <button class="nav-btn" data-page="settings">
+                <span class="nav-label">⚙️ Settings</span>
+            </button>
         </nav>
 
         <div class="sidebar-bottom">
@@ -54,7 +61,55 @@
                 <button id="demo-badge-btn" class="demo-pill" style="display:none" title="Click to exit Demo Mode">
                     Demo Mode · Exit
                 </button>
-                <div id="user-avatar" class="profile" title="Account">A</div>
+                <div class="avatar-menu-wrap">
+                    <button type="button" id="user-avatar" class="profile" title="Switch profile & account" aria-haspopup="true" aria-expanded="false">A</button>
+                    <div id="avatar-popover" class="avatar-popover" style="display:none" role="menu">
+                        <div class="avatar-popover-head">
+                            <div id="popover-avatar-circle" class="popover-circle">A</div>
+                            <div class="popover-user-meta">
+                                <strong id="popover-user-name">Account</strong>
+                                <small id="popover-user-email">Not signed in</small>
+                            </div>
+                        </div>
+
+                        <div class="popover-section-label">Quick Switch Family Profile</div>
+                        <div id="popover-profile-list" class="popover-profile-list">
+                            <button type="button" class="popover-profile-btn active" data-quick-owner="all">
+                                <span>👥 All Members</span><small class="popover-check">✓</small>
+                            </button>
+                            <button type="button" class="popover-profile-btn" data-quick-owner="Self">
+                                <span>👤 Self</span><small class="popover-check">✓</small>
+                            </button>
+                            <button type="button" class="popover-profile-btn" data-quick-owner="Dad">
+                                <span>👤 Dad</span><small class="popover-check">✓</small>
+                            </button>
+                            <button type="button" class="popover-profile-btn" data-quick-owner="Mom">
+                                <span>👤 Mom</span><small class="popover-check">✓</small>
+                            </button>
+                            <button type="button" class="popover-profile-btn" data-quick-owner="Sibling">
+                                <span>👤 Sibling</span><small class="popover-check">✓</small>
+                            </button>
+                            <button type="button" class="popover-profile-btn" data-quick-owner="Other">
+                                <span>👤 Other</span><small class="popover-check">✓</small>
+                            </button>
+                        </div>
+
+                        <div class="popover-divider"></div>
+
+                        <button type="button" class="popover-action-btn" id="popover-blur-toggle">
+                            👁️ Blur Sensitive Previews: <strong id="popover-blur-state">Off</strong>
+                        </button>
+                        <button type="button" class="popover-action-btn" id="popover-lock-btn" style="display:none">
+                            🔒 Lock Vault Now
+                        </button>
+                        <button type="button" class="popover-action-btn" id="popover-settings-btn">
+                            ⚙️ Account & Settings
+                        </button>
+                        <button type="button" class="popover-action-btn popover-danger" id="popover-signout-btn">
+                            🚪 Sign Out
+                        </button>
+                    </div>
+                </div>
             </div>
         </header>
 
@@ -138,13 +193,32 @@
                 <button class="primary-btn" onclick="showPage('upload')">+ Upload</button>
             </div>
 
+            <div id="folder-summary-strip" class="folder-summary-strip" style="display:none"></div>
+
             <div class="filter-bar">
                 <input
                     type="search"
                     id="doc-search"
-                    placeholder="Search by file name..."
+                    placeholder="Search by name, doc type, or location..."
                     aria-label="Search documents"
                 >
+                <select id="filter-owner" aria-label="Filter by family member">
+                    <option value="all">All Members</option>
+                    <option value="Self">👤 Self</option>
+                    <option value="Dad">👤 Dad</option>
+                    <option value="Mom">👤 Mom</option>
+                    <option value="Sibling">👤 Sibling</option>
+                    <option value="Other">👤 Other</option>
+                </select>
+                <select id="filter-folder" aria-label="Filter by folder">
+                    <option value="all">All Folders</option>
+                    <option value="Visa Application">📂 Visa Application</option>
+                    <option value="College Admission">📂 College Admission</option>
+                    <option value="Job Onboarding">📂 Job Onboarding</option>
+                    <option value="Tax & Business">📂 Tax & Business</option>
+                    <option value="Health & Family">📂 Health & Family</option>
+                    <option value="__unfiled__">Unfiled</option>
+                </select>
                 <select id="filter-category" aria-label="Filter by document type">
                     <option value="all">All Document Types</option>
                     <option value="Passport">Passport</option>
@@ -154,11 +228,18 @@
                     <option value="Driving Licence">Driving Licence</option>
                     <option value="Voter ID">Voter ID</option>
                     <option value="Vehicle RC">Vehicle RC</option>
+                    <option value="PUC Certificate">PUC Certificate</option>
                     <option value="Vehicle Insurance">Vehicle Insurance</option>
                     <option value="Health Insurance">Health Insurance</option>
-                    <option value="College Bonafide">College Bonafide</option>
+                    <option value="School Report Card">School Report Card</option>
                     <option value="Marksheet / Certificate">Marksheet / Certificate</option>
+                    <option value="College Bonafide">College Bonafide</option>
                     <option value="Birth Certificate">Birth Certificate</option>
+                    <option value="Warranty Bill">Warranty Bill</option>
+                    <option value="Rent Agreement">Rent Agreement</option>
+                    <option value="Medical Prescription">Medical Prescription</option>
+                    <option value="Tax / Bank Statement">Tax / Bank Statement</option>
+                    <option value="Fee Receipt">Fee Receipt</option>
                     <option value="Travel / Visa">Travel / Visa</option>
                     <option value="Identity Proof">Identity Proof</option>
                     <option value="Transport / Licence">Transport / Licence</option>
@@ -210,7 +291,7 @@
 
                 <h3 id="upload-mode-title">Select Documents to Compare</h3>
 
-                <p id="upload-mode-desc">Choose 2 or more PDFs or images (max 5 MB each) for consistency checking and expiry detection.</p>
+                <p id="upload-mode-desc">Choose 2 or more PDFs or images for consistency checking and expiry detection.</p>
 
                 <input
                     type="file"
@@ -229,7 +310,7 @@
                     <div class="form-field">
                         <label for="doc-category">Document Type</label>
                         <select id="doc-category">
-                            <option value="Auto-Detect" selected>Auto-Detect by DV AI</option>
+                            <option value="Auto-Detect" selected>Auto-Detect by VaultIQ</option>
                             <optgroup label="Travel & Identity">
                                 <option value="Passport">Passport</option>
                                 <option value="Visa">Visa</option>
@@ -241,13 +322,23 @@
                             <optgroup label="Transport & Insurance">
                                 <option value="Driving Licence">Driving Licence</option>
                                 <option value="Vehicle RC">Vehicle RC</option>
+                                <option value="PUC Certificate">PUC Certificate</option>
                                 <option value="Vehicle Insurance">Vehicle Insurance</option>
                                 <option value="Health Insurance">Health Insurance</option>
                             </optgroup>
                             <optgroup label="Education & Address">
-                                <option value="College Bonafide">College Bonafide</option>
+                                <option value="School Report Card">School Report Card</option>
                                 <option value="Marksheet / Certificate">Marksheet / Certificate</option>
+                                <option value="College Bonafide">College Bonafide</option>
+                                <option value="Transfer Certificate">Transfer Certificate</option>
                                 <option value="Address Proof">Address Proof</option>
+                            </optgroup>
+                            <optgroup label="Daily Life & Business">
+                                <option value="Warranty Bill">Warranty Bill</option>
+                                <option value="Rent Agreement">Rent Agreement</option>
+                                <option value="Medical Prescription">Medical Prescription</option>
+                                <option value="Tax / Bank Statement">Tax / Bank Statement</option>
+                                <option value="Fee Receipt">Fee Receipt</option>
                             </optgroup>
                             <optgroup label="General">
                                 <option value="Travel / Visa">Travel / Visa</option>
@@ -272,7 +363,43 @@
                             <option value="90">90 days before expiry</option>
                         </select>
                     </div>
+
+                    <div class="form-field">
+                        <label for="upload-owner-profile">Family Member</label>
+                        <select id="upload-owner-profile">
+                            <option value="Self" selected>👤 Self</option>
+                            <option value="Dad">👤 Dad</option>
+                            <option value="Mom">👤 Mom</option>
+                            <option value="Sibling">👤 Sibling</option>
+                            <option value="Other">👤 Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="upload-folder-name">Submission Folder (optional)</label>
+                        <select id="upload-folder-name">
+                            <option value="" selected>General / No Folder</option>
+                            <option value="Visa Application">📂 Visa Application</option>
+                            <option value="College Admission">📂 College Admission</option>
+                            <option value="Job Onboarding">📂 Job Onboarding</option>
+                            <option value="Tax & Business">📂 Tax & Business</option>
+                            <option value="Health & Family">📂 Health & Family</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="upload-physical-location">Physical Copy Location (optional)</label>
+                        <input type="text" id="upload-physical-location" placeholder="e.g., Blue folder, desk drawer">
+                    </div>
                 </div>
+
+                <label class="quick-check-toggle" id="quick-check-wrap">
+                    <input type="checkbox" id="quick-check-only">
+                    <span>
+                        <strong>🔒 Quick-Check Mode (Do not save to cloud)</strong>
+                        <small>Scan & compare temporarily in memory only — great for quick privacy-sensitive checks.</small>
+                    </span>
+                </label>
 
                 <button class="primary-btn upload-submit-btn" id="upload-btn">
                     Upload, Verify & Track Expiry
@@ -371,6 +498,172 @@
 
         </section>
 
+        <!-- Account & Security Settings -->
+        <section id="settings" class="page">
+
+            <div class="section-header-row">
+                <div>
+                    <h2>Account & Security Settings</h2>
+                    <p class="section-subtitle">
+                        Manage your profile, password, cloud storage, and default expiry alert preferences.
+                    </p>
+                </div>
+            </div>
+
+            <div class="settings-grid">
+
+                <!-- Profile Card -->
+                <div class="content-card">
+                    <h3>👤 Profile & Cloud Account</h3>
+                    <div class="settings-account-badge" id="settings-account-mode">Cloud Vault (Supabase)</div>
+
+                    <form id="settings-profile-form">
+                        <label class="settings-label" for="settings-full-name">Full Name</label>
+                        <input class="settings-input" id="settings-full-name" type="text" placeholder="Your full name">
+
+                        <label class="settings-label" for="settings-email">Email Address</label>
+                        <input class="settings-input" id="settings-email" type="email" disabled>
+
+                        <button type="submit" class="primary-btn" id="settings-save-profile-btn">Save Profile</button>
+                    </form>
+                </div>
+
+                <!-- Password & Security Card -->
+                <div class="content-card">
+                    <h3>🔐 Password & Security</h3>
+                    <form id="settings-password-form">
+                        <label class="settings-label" for="settings-new-password">New Password</label>
+                        <div class="pw-input-wrap">
+                            <input class="settings-input" id="settings-new-password" type="password" placeholder="Min. 8 characters" minlength="6">
+                            <button type="button" class="pw-eye-btn" data-toggle-pw="settings-new-password" aria-label="Show password">👁️</button>
+                        </div>
+
+                        <div class="pw-strength-wrap">
+                            <div class="pw-strength-track">
+                                <div id="pw-strength-bar" class="pw-strength-bar"></div>
+                            </div>
+                            <small id="pw-strength-label" class="pw-strength-label">Enter a password to check strength</small>
+                        </div>
+
+                        <label class="settings-label" for="settings-confirm-password">Confirm New Password</label>
+                        <div class="pw-input-wrap">
+                            <input class="settings-input" id="settings-confirm-password" type="password" placeholder="Re-enter new password" minlength="6">
+                            <button type="button" class="pw-eye-btn" data-toggle-pw="settings-confirm-password" aria-label="Show password">👁️</button>
+                        </div>
+
+                        <button type="submit" class="primary-btn" id="settings-update-pw-btn">Update Password</button>
+                    </form>
+
+                    <div class="settings-divider"></div>
+                    <button type="button" class="secondary-btn" id="settings-logout-all-btn" style="width:100%">
+                        🚪 Log out of all devices
+                    </button>
+                </div>
+
+                <!-- Preferences & Cloud Storage -->
+                <div class="content-card">
+                    <h3>⏰ Alert Preferences</h3>
+                    <label class="settings-label" for="settings-default-reminder">Default Expiry Alert Window</label>
+                    <select class="settings-input" id="settings-default-reminder">
+                        <option value="30">30 days before expiry</option>
+                        <option value="60">60 days before expiry</option>
+                        <option value="90">90 days before expiry</option>
+                    </select>
+                    <p class="field-hint" style="margin-top:8px">Automatically selected whenever you upload a new document.</p>
+
+                    <div class="settings-divider"></div>
+
+                    <h3>☁️ Cloud Storage Usage</h3>
+                    <div class="storage-meta-row">
+                        <span id="storage-usage-text">0 docs stored</span>
+                        <span id="storage-usage-limit">1 GB Free Tier (50 MB/file)</span>
+                    </div>
+                    <div class="pw-strength-track" style="height:9px;margin-top:8px">
+                        <div id="storage-usage-bar" class="storage-bar-fill"></div>
+                    </div>
+                    <p class="field-hint" style="margin-top:8px">
+                        Files are stored in your private Supabase bucket with Row Level Security (only your account can access them).
+                    </p>
+                </div>
+
+                <!-- Data & Danger Zone -->
+                <div class="content-card">
+                    <h3>🛡️ Data & Privacy</h3>
+                    <p class="settings-desc">
+                        Download a backup summary of all your tracked documents, expiry dates, and notes anytime.
+                    </p>
+                    <button type="button" class="secondary-btn" id="settings-export-btn" style="width:100%;margin-bottom:14px">
+                        ⬇ Export My Document Summary
+                    </button>
+
+                    <div class="settings-danger-box">
+                        <strong>Delete Account / Data</strong>
+                        <p>To permanently delete your account and cloud vault files, remove your documents first and contact your vault administrator.</p>
+                        <button type="button" class="doc-action-btn delete-btn" id="settings-delete-notice-btn">
+                            Request Account Deletion
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Phase 4: Vault PIN & Auto-Lock -->
+                <div class="content-card">
+                    <h3>🔒 Vault PIN & Auto-Lock</h3>
+                    <div class="settings-account-badge" id="pin-status-badge">PIN Lock: Off</div>
+
+                    <form id="settings-pin-form">
+                        <label class="settings-label" for="settings-pin-input">Set / Change Vault PIN (4–6 digits)</label>
+                        <input class="settings-input" id="settings-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="e.g., 2580">
+
+                        <label class="settings-label" for="settings-autolock-select">Inactivity Auto-Lock</label>
+                        <select class="settings-input" id="settings-autolock-select">
+                            <option value="0">Off</option>
+                            <option value="5">After 5 minutes idle</option>
+                            <option value="10" selected>After 10 minutes idle</option>
+                            <option value="15">After 15 minutes idle</option>
+                        </select>
+
+                        <div class="settings-btn-row">
+                            <button type="submit" class="primary-btn">Save PIN Lock</button>
+                            <button type="button" class="secondary-btn" id="settings-lock-now-btn" style="display:none">Lock Now</button>
+                            <button type="button" class="doc-action-btn delete-btn" id="settings-remove-pin-btn" style="display:none">Remove PIN</button>
+                        </div>
+                    </form>
+                    <p class="field-hint" style="margin-top:8px">PIN is stored locally as a SHA-256 hash — never in plain text.</p>
+                </div>
+
+                <!-- Phase 4: AES-256 Encryption, Privacy Blur & PWA -->
+                <div class="content-card">
+                    <h3>🔐 End-to-End Encryption & App Install</h3>
+                    <label class="checkbox-row" style="margin-top:6px">
+                        <input type="checkbox" id="settings-blur-toggle">
+                        <span>Blur sensitive thumbnails by default (hover/tap to reveal)</span>
+                    </label>
+
+                    <div class="settings-divider"></div>
+
+                    <label class="checkbox-row">
+                        <input type="checkbox" id="settings-e2ee-toggle">
+                        <span><strong>Encrypt new cloud uploads (AES-256-GCM)</strong></span>
+                    </label>
+                    <label class="settings-label" for="settings-e2ee-pass">Encryption Passphrase (used in browser only)</label>
+                    <div class="pw-input-wrap">
+                        <input class="settings-input" id="settings-e2ee-pass" type="password" placeholder="Keep this safe — needed to decrypt files">
+                        <button type="button" class="pw-eye-btn" data-toggle-pw="settings-e2ee-pass" aria-label="Show passphrase">👁️</button>
+                    </div>
+                    <button type="button" class="secondary-btn" id="settings-save-e2ee-btn" style="width:100%">Save Encryption Settings</button>
+                    <p class="field-hint" style="margin-top:8px">Files are encrypted in your browser before Supabase upload; existing unencrypted files continue to open normally.</p>
+
+                    <div class="settings-divider"></div>
+                    <button type="button" class="primary-btn" id="pwa-install-btn" style="width:100%;display:none">
+                        📲 Install DocSafe Vault App (PWA)
+                    </button>
+                    <p id="pwa-install-hint" class="field-hint">Tip: Open browser menu → "Add to Home Screen" / "Install App" to use DocSafe full-screen on phone or desktop.</p>
+                </div>
+
+            </div>
+
+        </section>
+
     </main>
 
 </div>
@@ -406,6 +699,36 @@
                 </select>
             </div>
 
+            <label for="expiry-modal-display-name">Smart Display Name (optional)</label>
+            <input type="text" id="expiry-modal-display-name" placeholder="e.g., Passport_Self_Exp2031.pdf">
+
+            <div class="modal-two-col">
+                <div>
+                    <label for="expiry-modal-owner">Family Member</label>
+                    <select id="expiry-modal-owner">
+                        <option value="Self">Self</option>
+                        <option value="Dad">Dad</option>
+                        <option value="Mom">Mom</option>
+                        <option value="Sibling">Sibling</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="expiry-modal-folder">Submission Folder</label>
+                    <select id="expiry-modal-folder">
+                        <option value="">General / No Folder</option>
+                        <option value="Visa Application">Visa Application</option>
+                        <option value="College Admission">College Admission</option>
+                        <option value="Job Onboarding">Job Onboarding</option>
+                        <option value="Tax & Business">Tax & Business</option>
+                        <option value="Health & Family">Health & Family</option>
+                    </select>
+                </div>
+            </div>
+
+            <label for="expiry-modal-location">Physical Copy Location (optional)</label>
+            <input type="text" id="expiry-modal-location" placeholder="e.g., Blue folder, study desk drawer">
+
             <label for="expiry-modal-note">Note (optional)</label>
             <input type="text" id="expiry-modal-note" placeholder="e.g., Verified manually from back of card">
 
@@ -429,6 +752,71 @@
         </div>
         <p id="preview-modal-subtitle" class="modal-doc-name"></p>
         <div id="preview-modal-body" class="preview-modal-body"></div>
+    </div>
+</div>
+
+<!-- Floating VaultIQ Chatbot Widget -->
+<button type="button" id="vaultiq-fab" class="vaultiq-fab" aria-label="Ask VaultIQ Assistant" title="Ask VaultIQ">
+    <span>✨</span>
+    <span class="vaultiq-fab-label">Ask VaultIQ</span>
+</button>
+
+<div id="vaultiq-panel" class="vaultiq-panel" style="display:none" role="dialog" aria-label="VaultIQ Assistant">
+    <div class="vaultiq-header">
+        <div>
+            <strong>✨ VaultIQ Assistant</strong>
+            <small>Help with mismatches, renewals & expiry alerts</small>
+        </div>
+        <div class="vaultiq-header-actions">
+            <button type="button" id="vaultiq-clear-btn" class="vaultiq-icon-btn" title="Clear chat" aria-label="Clear chat">🗑️</button>
+            <button type="button" id="vaultiq-close-btn" class="vaultiq-icon-btn" title="Close" aria-label="Close chat">×</button>
+        </div>
+    </div>
+
+    <div id="vaultiq-messages" class="vaultiq-messages"></div>
+
+    <div id="vaultiq-chips" class="vaultiq-chips">
+        <button type="button" class="vaultiq-chip" data-prompt="Which of my documents are expired or expiring soon?">⏰ Expiring docs?</button>
+        <button type="button" class="vaultiq-chip" data-prompt="How do I renew my Indian Passport?">🛂 Renew Passport</button>
+        <button type="button" class="vaultiq-chip" data-prompt="My DOB or name spelling differs across documents. How do I fix it?">⚠️ Fix mismatch</button>
+        <button type="button" class="vaultiq-chip" data-prompt="How do I renew my Driving Licence on Parivahan?">🚗 Renew DL</button>
+    </div>
+
+    <form id="vaultiq-form" class="vaultiq-input-row">
+        <input
+            type="text"
+            id="vaultiq-input"
+            placeholder="Ask anything about your documents..."
+            maxlength="2000"
+            autocomplete="off"
+        >
+        <button type="submit" id="vaultiq-send-btn" class="vaultiq-send-btn">Send</button>
+    </form>
+    <p class="vaultiq-disclaimer">AI guidance only — verify final steps on official portals. Never share ID numbers or OTPs.</p>
+</div>
+
+<!-- Vault PIN Lock Screen -->
+<div id="vault-lock-screen" class="vault-lock-overlay" style="display:none" role="dialog" aria-modal="true" aria-labelledby="vault-lock-title">
+    <div class="vault-lock-card">
+        <div class="vault-lock-icon">🔒</div>
+        <h2 id="vault-lock-title">Vault Locked</h2>
+        <p>Enter your DocSafe Vault PIN to unlock your documents.</p>
+        <form id="vault-unlock-form">
+            <input
+                type="password"
+                id="vault-unlock-input"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="Enter PIN"
+                autocomplete="off"
+                required
+            >
+            <button type="submit" class="primary-btn" style="width:100%">Unlock Vault</button>
+        </form>
+        <p id="vault-unlock-error" class="vault-unlock-error"></p>
+        <button type="button" class="link-btn" id="vault-forgot-pin-btn" style="margin-top:10px">
+            Forgot PIN? Sign out & reset
+        </button>
     </div>
 </div>
 

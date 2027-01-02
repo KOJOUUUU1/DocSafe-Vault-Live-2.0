@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS public.documents (
     expiry_source TEXT NOT NULL DEFAULT 'none',
     expiry_note TEXT,
     reminder_days INTEGER NOT NULL DEFAULT 30,
+    owner_profile TEXT NOT NULL DEFAULT 'Self',
+    folder_name TEXT,
+    physical_location TEXT,
+    display_name TEXT,
+    reminded_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -36,6 +41,22 @@ ALTER TABLE public.documents
 
 ALTER TABLE public.documents
     ADD COLUMN IF NOT EXISTS reminder_days INTEGER NOT NULL DEFAULT 30;
+
+-- Phase 3 Daily-Life Metadata Columns (safe to re-run on existing tables)
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS owner_profile TEXT NOT NULL DEFAULT 'Self';
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS folder_name TEXT;
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS physical_location TEXT;
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS display_name TEXT;
+
+ALTER TABLE public.documents
+    ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ;
 
 -- Optional sanity constraints (dropped & recreated so script is idempotent)
 ALTER TABLE public.documents

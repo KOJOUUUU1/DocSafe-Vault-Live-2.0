@@ -1,0 +1,19 @@
+{
+  "name": "DocSafe Vault",
+  "short_name": "DocSafe",
+  "description": "Personal document management, VaultIQ verification & expiry date tracking.",
+  "start_url": "/ui",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10213d",
+  "theme_color": "#10213d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
