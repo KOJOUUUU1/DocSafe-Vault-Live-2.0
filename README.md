@@ -56,7 +56,7 @@ Then open **`http://127.0.0.1:5000/ui`** in your browser!
 - To test instantly without Supabase/Gemini keys: click **Try Demo Mode (Sample Data)** on the login screen.
 - In Demo Mode, try uploading a file with `"blur"` in the filename to test uncertain OCR recovery, or `"insurance"` to trigger an expired alert.
 
-## Files Changed (to share back with Ayaan)
+## Files Changed 
 - `app.py` (updated)
 - `index.html` (updated)
 - `style.css` (updated)
